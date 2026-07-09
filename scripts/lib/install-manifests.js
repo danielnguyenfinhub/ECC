@@ -169,6 +169,11 @@ function listSkillDirectoryIds(repoRoot) {
     .sort();
 }
 
+function listAllSkillComponentIds(options = {}) {
+  const repoRoot = options.repoRoot || DEFAULT_REPO_ROOT;
+  return listSkillDirectoryIds(repoRoot).map(skillId => `skill:${skillId}`);
+}
+
 function addSyntheticSkillComponents({ repoRoot, modules, components }) {
   const moduleIds = new Set(modules.map(module => module.id));
   const componentIds = new Set(components.map(component => component.id));
@@ -720,6 +725,7 @@ module.exports = {
   loadInstallManifests,
   getInstallComponent,
   listInstallComponents,
+  listAllSkillComponentIds,
   listLegacyCompatibilityLanguages,
   listSupportedLocales,
   listInstallModules,

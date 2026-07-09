@@ -6,6 +6,8 @@ const assert = require('assert');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
+const { listAllSkillComponentIds } = require('../../scripts/lib/install-manifests');
+
 const SCRIPT = path.join(__dirname, '..', '..', 'scripts', 'install-plan.js');
 
 function run(args = [], options = {}) {
@@ -121,6 +123,24 @@ function runTests() {
     assert.deepStrictEqual(parsed.selectedModuleIds, ['skill-continuous-learning-v2']);
     assert.ok(parsed.operations.some(operation => operation.sourceRelativePath === 'skills/continuous-learning-v2'));
     assert.ok(!parsed.operations.some(operation => operation.sourceRelativePath === 'skills/tdd-workflow'));
+  })) passed++; else failed++;
+
+  if (test('emits JSON for --skills all including every skill directory', () => {
+    const result = run([
+      '--skills', 'all',
+      '--target', 'claude',
+      '--json',
+    ]);
+    assert.strictEqual(result.code, 0);
+    const parsed = JSON.parse(result.stdout);
+    const expectedComponentIds = listAllSkillComponentIds();
+    assert.ok(expectedComponentIds.length > 1, 'Expected multiple skill directories to exist');
+    assert.deepStrictEqual(
+      [...parsed.includedComponentIds].sort(),
+      [...expectedComponentIds].sort()
+    );
+    assert.ok(parsed.operations.some(operation => operation.sourceRelativePath === 'skills/continuous-learning-v2'));
+    assert.ok(parsed.operations.some(operation => operation.sourceRelativePath === 'skills/security-review'));
   })) passed++; else failed++;
 
   if (test('loads planning intent from ecc-install.json', () => {

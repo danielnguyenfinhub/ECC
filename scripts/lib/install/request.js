@@ -1,6 +1,11 @@
 'use strict';
 
-const { validateInstallModuleIds, LOCALE_ALIAS_TO_COMPONENT_ID, listSupportedLocales } = require('../install-manifests');
+const {
+  validateInstallModuleIds,
+  LOCALE_ALIAS_TO_COMPONENT_ID,
+  listSupportedLocales,
+  listAllSkillComponentIds,
+} = require('../install-manifests');
 
 const LEGACY_INSTALL_TARGETS = ['claude', 'claude-project', 'cursor', 'antigravity'];
 
@@ -9,7 +14,11 @@ function dedupeStrings(values) {
 }
 
 function normalizeSkillComponentIds(rawValue) {
-  return dedupeStrings(String(rawValue || '').split(',')).map(value => (
+  const values = dedupeStrings(String(rawValue || '').split(','));
+  if (values.some(value => value.toLowerCase() === 'all')) {
+    return listAllSkillComponentIds();
+  }
+  return values.map(value => (
     value.startsWith('skill:') ? value : `skill:${value}`
   ));
 }

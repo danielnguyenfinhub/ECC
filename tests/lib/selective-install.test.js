@@ -24,6 +24,7 @@ const {
 
 const {
   listInstallComponents,
+  listAllSkillComponentIds,
   resolveInstallPlan,
 } = require('../../scripts/lib/install-manifests');
 
@@ -102,6 +103,24 @@ function runTests() {
       '--skill', 'skill:continuous-learning-v2',
     ]);
     assert.deepStrictEqual(parsed.includeComponentIds, ['skill:continuous-learning-v2']);
+  })) passed++; else failed++;
+
+  if (test('parses --skills all as every skill component ID', () => {
+    const parsed = parseInstallArgs([
+      'node', 'install-apply.js',
+      '--skills', 'all',
+    ]);
+    const expected = listAllSkillComponentIds();
+    assert.ok(expected.length > 1, 'Expected multiple skill directories to exist');
+    assert.deepStrictEqual(parsed.includeComponentIds, expected);
+  })) passed++; else failed++;
+
+  if (test('parses --skills all case-insensitively and ignores other values', () => {
+    const parsed = parseInstallArgs([
+      'node', 'install-apply.js',
+      '--skills', 'continuous-learning-v2,ALL',
+    ]);
+    assert.deepStrictEqual(parsed.includeComponentIds, listAllSkillComponentIds());
   })) passed++; else failed++;
 
   if (test('parses multiple --without flags', () => {
@@ -472,6 +491,27 @@ function runTests() {
     );
   })) passed++; else failed++;
 
+  if (test('resolveInstallPlan with every skill: component selects a module for every skill', () => {
+    const allSkillComponentIds = listAllSkillComponentIds();
+    const expectedModuleIds = new Set(
+      allSkillComponentIds.flatMap(componentId => (
+        listInstallComponents({ family: 'skill' }).find(c => c.id === componentId).moduleIds
+      ))
+    );
+    const plan = resolveInstallPlan({
+      includeComponentIds: allSkillComponentIds,
+      target: 'claude',
+    });
+    for (const moduleId of expectedModuleIds) {
+      assert.ok(plan.selectedModuleIds.includes(moduleId),
+        `Should select module ${moduleId} covering one or more requested skills`);
+    }
+    assert.ok(
+      plan.operations.some(operation => operation.sourceRelativePath === 'skills/continuous-learning-v2'),
+      'Should install continuous-learning-v2 as part of installing every skill'
+    );
+  })) passed++; else failed++;
+
   // ─── Help Text ───
 
   if (test('help text documents --with and --without flags', () => {
@@ -783,6 +823,47 @@ function runTests() {
       const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
       assert.deepStrictEqual(state.request.includeComponents, ['skill:continuous-learning-v2']);
       assert.deepStrictEqual(state.resolution.selectedModules, ['skill-continuous-learning-v2']);
+    } finally {
+      fs.rmSync(homeDir, { recursive: true, force: true });
+      fs.rmSync(projectDir, { recursive: true, force: true });
+    }
+  })) passed++; else failed++;
+
+  if (test('end-to-end: --skills all installs every skill directory', () => {
+    const { execFileSync } = require('child_process');
+    const scriptPath = path.join(__dirname, '..', '..', 'scripts', 'install-apply.js');
+    const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'selective-skill-install-all-'));
+    const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'selective-skill-install-all-project-'));
+
+    try {
+      execFileSync('node', [
+        scriptPath,
+        '--skills', 'all',
+      ], {
+        cwd: projectDir,
+        env: { ...process.env, HOME: homeDir },
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+
+      const claudeRoot = path.join(homeDir, '.claude');
+      const expectedSkillIds = listAllSkillComponentIds().map(id => id.replace(/^skill:/, ''));
+      assert.ok(expectedSkillIds.length > 1, 'Expected multiple skill directories to exist');
+      assert.ok(
+        fs.existsSync(path.join(claudeRoot, 'skills', 'ecc', 'continuous-learning-v2', 'SKILL.md')),
+        'Should install continuous-learning-v2 as part of installing every skill'
+      );
+      assert.ok(
+        fs.existsSync(path.join(claudeRoot, 'skills', 'ecc', 'security-review', 'SKILL.md')),
+        'Should install security-review as part of installing every skill'
+      );
+
+      const statePath = path.join(claudeRoot, 'ecc', 'install-state.json');
+      const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+      assert.strictEqual(state.request.includeComponents.length, expectedSkillIds.length,
+        'Should record every skill component in the install state');
+      assert.ok(state.resolution.selectedModules.length >= expectedSkillIds.length * 0.9,
+        'Should select roughly one module per skill directory (allowing for shared modules)');
     } finally {
       fs.rmSync(homeDir, { recursive: true, force: true });
       fs.rmSync(projectDir, { recursive: true, force: true });

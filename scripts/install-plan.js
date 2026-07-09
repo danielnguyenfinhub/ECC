@@ -7,6 +7,7 @@ const {
   listInstallComponents,
   listInstallModules,
   listInstallProfiles,
+  listAllSkillComponentIds,
   resolveInstallPlan,
 } = require('./lib/install-manifests');
 const {
@@ -37,6 +38,7 @@ Options:
   --modules <ids>     Resolve explicit module IDs (comma-separated)
   --with <component>  Include a user-facing install component
   --skills <ids>      Include one or more skill components by directory ID
+                      (pass --skills all to include every skill directory in skills/)
   --without <component>
                       Exclude a user-facing install component
   --config <path>     Load install intent from ecc-install.json
@@ -64,8 +66,11 @@ function parseArgs(argv) {
   };
 
   function normalizeSkillComponentIds(rawValue) {
-    return [...new Set(String(rawValue || '').split(',').map(value => value.trim()).filter(Boolean))]
-      .map(value => (value.startsWith('skill:') ? value : `skill:${value}`));
+    const values = [...new Set(String(rawValue || '').split(',').map(value => value.trim()).filter(Boolean))];
+    if (values.some(value => value.toLowerCase() === 'all')) {
+      return listAllSkillComponentIds();
+    }
+    return values.map(value => (value.startsWith('skill:') ? value : `skill:${value}`));
   }
 
   for (let index = 0; index < args.length; index += 1) {
