@@ -118,6 +118,12 @@ node scripts/install-plan.js --skills <skill-id> --target claude --json
 node scripts/install-apply.js --skills <skill-id> --target claude --dry-run
 ```
 
+Pass `--skills all` to install every skill directory in `skills/` instead of naming each one:
+
+```bash
+node scripts/install-apply.js --skills all --target claude --dry-run
+```
+
 Warn users not to stack plugin installs and full manual/profile installs unless they intentionally want duplicate surfaces.
 
 ### Project Onboarding
